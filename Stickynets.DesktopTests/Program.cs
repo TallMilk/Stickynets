@@ -20,6 +20,8 @@ internal static class Program
    var note=controller.Workspace.NewNote("Lifecycle","- [ ] Test native editing");controller.Start(false);Pump();
    var surface=controller.Surfaces[note.Id];
    Run("Native note renders",()=>Assert(surface.IsVisible&&surface.ActualWidth>=180));
+   Run("Unchecked task interiors and padding receive input",InteractionTests.CheckboxInterior);
+   Run("Resize grip padding receives drags",InteractionTests.ResizePadding);
    Run("Typography becomes smaller when the note is resized",()=>{
     var card=Descendants<NoteCard>(surface).Single();double initial=card.Child!.RenderSize.Width;
     surface.Width=390;surface.Height=310;Pump();double large=((FrameworkElement)card.Child).LayoutTransform.Value.M11;

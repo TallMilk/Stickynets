@@ -34,13 +34,17 @@ internal sealed class SurfaceWindow : Window
         if(Entity is Island island)RenderIsland(island);else {
             var card=new NoteCard(app,(Note)Entity,this){Margin=new Thickness(12),Effect=Theme.Shadow(.24)};cards.Add(card);root.Children.Add(card);
         }
-        var resize=new Thumb{Width=19,Height=19,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,17,17),Cursor=Cursors.SizeNWSE,Opacity=.28,Template=ResizeTemplate()};
+        var resize=new Thumb{Width=32,Height=32,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,12,12),Cursor=Cursors.SizeNWSE,Opacity=.28,Template=ResizeTemplate()};
+        System.Windows.Automation.AutomationProperties.SetName(resize,"Resize note");
         resize.DragDelta+=(_,e)=>{Width=Math.Clamp(Width+e.HorizontalChange,MinWidth,1600);Height=Math.Clamp(Height+e.VerticalChange,MinHeight,1200);};
         resize.DragCompleted+=(_,_)=>app.Changed();root.Children.Add(resize);
     }
     private static ControlTemplate ResizeTemplate()
     {
-        var t=new ControlTemplate(typeof(Thumb));var v=new FrameworkElementFactory(typeof(System.Windows.Shapes.Path));v.SetValue(System.Windows.Shapes.Path.DataProperty,Geometry.Parse("M4,15 L15,4 M10,15 L15,10"));v.SetValue(System.Windows.Shapes.Path.StrokeProperty,Theme.Ink);v.SetValue(System.Windows.Shapes.Path.StrokeThicknessProperty,1.0);t.VisualTree=v;return t;
+        var t=new ControlTemplate(typeof(Thumb));var hitArea=new FrameworkElementFactory(typeof(Border));hitArea.SetValue(Border.BackgroundProperty,Brushes.Transparent);
+        var v=new FrameworkElementFactory(typeof(System.Windows.Shapes.Path));v.SetValue(System.Windows.Shapes.Path.DataProperty,Geometry.Parse("M4,15 L15,4 M10,15 L15,10"));v.SetValue(System.Windows.Shapes.Path.StrokeProperty,Theme.Ink);v.SetValue(System.Windows.Shapes.Path.StrokeThicknessProperty,1.0);
+        v.SetValue(FrameworkElement.WidthProperty,19.0);v.SetValue(FrameworkElement.HeightProperty,19.0);v.SetValue(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Right);v.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Bottom);v.SetValue(FrameworkElement.MarginProperty,new Thickness(0,0,5,5));
+        hitArea.AppendChild(v);t.VisualTree=hitArea;return t;
     }
     private void RenderIsland(Island island)
     {
