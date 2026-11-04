@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF><UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>disable</ImplicitUsings><Nullable>enable</Nullable>
+    <AssemblyName>Stickynets</AssemblyName><ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets/Stickynets.ico</ApplicationIcon>
+    <Version>1.1.0</Version><Company>Stickynets</Company><Product>Stickynets</Product>
+    <Description>Instant native desktop notes and islands</Description>
+    <ServerGarbageCollection>false</ServerGarbageCollection><ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <TieredCompilation>false</TieredCompilation><TieredPGO>false</TieredPGO>
+  </PropertyGroup>
+  <ItemGroup><ProjectReference Include="../Stickynets.Core/Stickynets.Core.csproj" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="Assets/mermaid.min.js" LogicalName="Stickynets.Mermaid.js" /></ItemGroup>
+</Project>

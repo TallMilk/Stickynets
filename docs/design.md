@@ -1,0 +1,21 @@
+# Stickynets desktop design
+
+Build a Windows 10/11 desktop notes utility matching the supplied reference: floating rounded pastel notes, layered island stacks, a dark floating library, and a small command bar. The reference image is visual guidance; its sample note contents are not instructions.
+
+The implementation choice is C# / .NET 10 WPF with Win32 interop. This enables independent desktop windows, no resident browser, a tray listener, and low idle memory. Electron would simplify web rendering but conflicts with the memory goal; a web-only app cannot provide the required desktop window behavior.
+
+Global chords are Shift+Tab+O (toggle workspace), Shift+Tab+V (show every note), Shift+Tab+N (create), Shift+Tab+C (dismiss to tray), Shift+Tab+B (send back), Shift+Tab+G (choose notes for a group, optionally split by color), and Shift+Tab+A (grid). A low-level hook recognizes Tab as a held key, and does not consume ordinary Tab input. Close-all dismisses the UI while the listener remains alive until the next chord. Exit is a separate explicit tray action.
+
+Notes have title, Markdown, color, geometry, and pin mode. Muted colors and lighter Segoe UI typography reduce visual weight; card contents scale with resized bounds. New notes default to 280 by 220 logical pixels. Saved geometry is retained. Islands contain at least two notes, present a layered stack, and can expand to a grid. Removing members down to one automatically releases the last note, retaining placement and pin. Dragging a note onto another collects them; island creation also has a picker requiring two notes. Notes and islands can duplicate independently; text copies as Markdown.
+
+Appearance preferences provide neutral grey Dark and Light modes for app chrome and live global saturation/brightness sliders. Color transformations use linear RGB, with saturation 0–200% and brightness 50–120%; default is 100% for both. Shared bound brushes update existing windows without replacing editors. Preferences persist with the workspace and missing values retain backward-compatible defaults. Note color identities and organization remain intact.
+
+Group creation and editing use a searchable picker of all live notes, including hidden notes and individual island members. New groups reference the exact selected note IDs and never merge or detach islands. A group display filters cards inside existing islands; Show All removes that transient filter. Optional color splitting applies only to the checked notes. Legacy groups referencing whole islands remain supported.
+
+Pinning offers normal, always-on-top, or a selected external window. Foreground events, minimize/restore events, and location events synchronize attached surfaces. Attached notes hide when their target is inactive and reappear with it. Manual Show All temporarily overrides attachment visibility; switching external windows restores attachment rules.
+
+Local JSON persistence uses debounced saves, atomic replacement, a previous-good backup, and recovery. No account or network services. App data normally uses LocalAppData/Stickynets; Windows can redirect it under a packaged host. Shell launches resolve the physical path behind the actual files. A separate --data-dir mode isolates automated checks from real data. Deleted notes can be restored from a trash list.
+
+Markdown preview supports headings, lists, task toggles, emphasis, code, links, block quotes, rules, and tables. The native Mermaid path handles flowchart/graph, sequenceDiagram, and stateDiagram-v2. Unsupported syntax remains preserved in the note and displays an explicit message. Complete Mermaid preview uses the official bundled Mermaid 12.3.0 renderer offline in the default browser, opened only on demand. Browser memory is separate from the native app; an always-resident embedded browser is excluded to pursue the memory target.
+
+Verification: exercise grouping without merging, duplicate identity independence, safe persistence/recovery, multiline checklist continuation, diagram parsing, and screen-safe grid layout. Build and publish a self-contained Windows x64 executable. Use UI automation to exercise hotkeys, editing, stacks, pinning, dismissal, and recovery. Report measured memory rather than promising an unconditional bound for arbitrarily large note sets.
