@@ -39,6 +39,34 @@ internal static class Native
     [DllImport("user32.dll",EntryPoint="GetWindowLongPtrW")] private static extern nint GetWindowLongPtr(nint hwnd,int index);
     [DllImport("user32.dll",EntryPoint="SetWindowLongPtrW")] private static extern nint SetWindowLongPtr(nint hwnd,int index,nint value);
     [DllImport("user32.dll")] internal static extern bool SetForegroundWindow(nint hwnd);
+    [DllImport("dwmapi.dll")]private static extern int DwmGetWindowAttribute(nint hwnd,uint attribute,out uint value,int size);
+    internal static bool IsDisplayed(nint hwnd)=>IsWindowVisible(hwnd)&&!IsIconic(hwnd)&&!IsCloaked(hwnd);
+    private static bool IsCloaked(nint hwnd)=>DwmGetWindowAttribute(hwnd,14,out uint cloak,sizeof(uint))==0&&cloak!=0;
+    internal static nint WindowAtPoint(Point physicalPoint,nint excluded)
+    {
+        nint found=0;EnumWindows((hwnd,_)=>{
+            if(hwnd==excluded||!IsDisplayed(hwnd)||!GetWindowRect(hwnd,out var rect))return true;
+            if(physicalPoint.X<rect.Left||physicalPoint.X>=rect.Right||physicalPoint.Y<rect.Top||physicalPoint.Y>=rect.Bottom)return true;
+            found=hwnd;return false;
+        },0);return found;
+    }
+    internal static bool HasExposedArea(Window window,Rect physicalBounds)
+    {
+        nint target=Handle(window);if(!IsDisplayed(target)||physicalBounds.IsEmpty)return false;
+        var remaining=new List<Rect>{physicalBounds};bool reached=false;
+        EnumWindows((hwnd,_)=>{
+            if(hwnd==target){reached=true;return false;}
+            if(!IsDisplayed(hwnd)||!GetWindowRect(hwnd,out var nativeRect))return true;
+            var cover=new Rect(nativeRect.Left,nativeRect.Top,Math.Max(0,nativeRect.Right-nativeRect.Left),Math.Max(0,nativeRect.Bottom-nativeRect.Top));
+            var pieces=new List<Rect>();foreach(var area in remaining){
+                var overlap=Rect.Intersect(area,cover);if(overlap.IsEmpty||overlap.Width==0||overlap.Height==0){pieces.Add(area);continue;}
+                if(overlap.Top>area.Top)pieces.Add(new Rect(area.Left,area.Top,area.Width,overlap.Top-area.Top));
+                if(overlap.Bottom<area.Bottom)pieces.Add(new Rect(area.Left,overlap.Bottom,area.Width,area.Bottom-overlap.Bottom));
+                if(overlap.Left>area.Left)pieces.Add(new Rect(area.Left,overlap.Top,overlap.Left-area.Left,overlap.Height));
+                if(overlap.Right<area.Right)pieces.Add(new Rect(overlap.Right,overlap.Top,area.Right-overlap.Right,overlap.Height));
+            }remaining=pieces;return remaining.Count>0;
+        },0);return reached&&remaining.Any(r=>r.Width>=8&&r.Height>=8);
+    }
     public static List<TargetWindow> Windows()
     {
         var list=new List<TargetWindow>();

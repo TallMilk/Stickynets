@@ -97,6 +97,13 @@ internal sealed class SurfaceWindow : Window
         cards.FirstOrDefault(c=>noteId==null||c.Note.Id==noteId)?.BeginEdit();
     }
     public void FinishEditing(){foreach(var c in cards)c.FinishEdit();}
+    internal IEnumerable<Note> ExposedNotes()=>cards.Where(c=>{
+        if(!c.IsVisible||c.ActualWidth<=24||c.ActualHeight<=24)return false;
+        var bounds=new Rect(c.PointToScreen(new Point(12,12)),c.PointToScreen(new Point(c.ActualWidth-12,c.ActualHeight-12)));
+        // Expanded islands can scroll: only the visible portion of a card is eligible.
+        bounds.Intersect(new Rect(PointToScreen(new Point(12,12)),PointToScreen(new Point(ActualWidth-12,ActualHeight-12))));
+        return Native.HasExposedArea(this,bounds);
+    }).Select(c=>c.Note);
     public void Destroy(){FinishEditing();destroying=true;Close();}
     public void StartDrag()
     {

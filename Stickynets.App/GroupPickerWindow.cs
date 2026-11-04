@@ -16,10 +16,11 @@ internal sealed class GroupPickerWindow : Window
     public GroupSelection? Result {get;private set;}
     internal IReadOnlyList<string> AllNoteIds=>choices.Select(c=>c.Note.Id).ToArray();
     internal GroupSelection CurrentSelection=>new(nameInput.Text.Trim(),choices.Where(c=>c.IsSelected).Select(c=>c.Note.Id).ToList(),split.IsChecked==true);
-    public GroupPickerWindow(Workspace workspace,string title,string name,IEnumerable<string>? initialIds=null,bool allowSplit=true,int minimum=1)
+    public GroupPickerWindow(Workspace workspace,string title,string name,IEnumerable<string>? initialIds=null,bool allowSplit=true,int minimum=1,IEnumerable<string>? eligibleIds=null)
     {
         this.minimum=minimum;var selected=(initialIds??[]).ToHashSet();
-        choices=workspace.LiveNotes.OrderBy(n=>n.Title,StringComparer.CurrentCultureIgnoreCase).Select(n=>{
+        var eligible=eligibleIds?.ToHashSet();
+        choices=workspace.LiveNotes.Where(n=>eligible==null||eligible.Contains(n.Id)).OrderBy(n=>n.Title,StringComparer.CurrentCultureIgnoreCase).Select(n=>{
             var island=workspace.State.Islands.FirstOrDefault(i=>i.Id==n.IslandId);
             string detail=island==null?"Single note":"In "+island.Name;
             if(n.Hidden||island?.Hidden==true)detail+=" · hidden";
@@ -51,7 +52,7 @@ internal sealed class GroupPickerWindow : Window
 """);
         Grid.SetRow(list,4);root.Children.Add(list);
         if(allowSplit){split.Margin=new Thickness(0,12,0,4);Grid.SetRow(split,5);root.Children.Add(split);}
-        var bottom=new DockPanel{Margin=new Thickness(0,16,0,0)};var hint=new TextBlock{Text=minimum>1?"Choose at least two notes.\nAn island always contains multiple notes.":"Only checked notes will be included.\nIslands keep their existing organization.",Foreground=Theme.Muted,FontSize=11,LineHeight=17};bottom.Children.Add(hint);
+        var bottom=new DockPanel{Margin=new Thickness(0,16,0,0)};var hint=new TextBlock{Text=minimum>1?"Choose at least two visible notes.\nShow or expand notes first to include them.":"Only checked notes will be included.\nIslands keep their existing organization.",Foreground=Theme.Muted,FontSize=11,LineHeight=17};bottom.Children.Add(hint);
         submit.Content=new TextBlock{Text=minimum>1?"Create island":"Save group",Margin=new Thickness(15,9,15,9)};submit.Background=Theme.Selected;submit.HorizontalAlignment=HorizontalAlignment.Right;submit.Click+=(_,_)=>{if(submit.IsEnabled){Result=CurrentSelection;Close();}};AutomationProperties.SetName(submit,"Save selection");DockPanel.SetDock(submit,Dock.Right);bottom.Children.Add(submit);Grid.SetRow(bottom,6);root.Children.Add(bottom);
         var shell=Theme.DarkShell(root);shell.Margin=new Thickness(10);Content=shell;Filter();
         PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Escape){Close();e.Handled=true;}else if(e.Key==Key.F&&Keyboard.Modifiers==ModifierKeys.Control){search.Focus();e.Handled=true;}};

@@ -8,6 +8,26 @@ using Stickynets.Core;
 
 internal static class InteractionTests
 {
+ public static void CoveredDropDoesNotCollect()=>InWorkspace((app,a,b)=>{
+  var source=app.Surfaces[a.Id];var target=app.Surfaces[b.Id];var cursor=Native.Cursor(source);
+  target.Place(new Cell(cursor.X-70,cursor.Y-70,280,220));source.Place(new Cell(cursor.X-60,cursor.Y-60,280,220));
+  var cover=new Window{Title="Collection blocker",Left=target.Left,Top=target.Top,Width=320,Height=260,WindowStyle=WindowStyle.None,ShowActivated=false,Topmost=true};
+  try{
+   cover.Show();source.Topmost=true;Native.Raise(source);Pump();app.OnDropped(source);
+   if(app.Workspace.State.Islands.Count!=0)throw new Exception("A pinned note collected an unseen note behind another window");
+   cover.Hide();target.Topmost=true;Native.Raise(target);Native.Raise(source);Pump();app.OnDropped(source);
+   if(app.Workspace.State.Islands.Count!=1)throw new Exception("Two exposed notes could not form an island");
+  }finally{cover.Close();}
+ });
+ public static void IslandPickerExcludesHiddenNotes()=>InWorkspace((app,a,b)=>{
+  var c=app.Workspace.NewNote("Visible third note");c.X=1080;c.Y=300;b.Hidden=true;app.Reconcile();Pump();
+  foreach(var surface in app.Surfaces.Values){surface.Topmost=true;Native.Raise(surface);}Pump();
+  Exception? failure=null;Application.Current.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,new Action(()=>{
+   var picker=Application.Current.Windows.OfType<GroupPickerWindow>().Single();
+   try{if(picker.AllNoteIds.Contains(b.Id)||!picker.AllNoteIds.Contains(a.Id)||!picker.AllNoteIds.Contains(c.Id))throw new Exception("Island choices include hidden notes or omit visible ones");}
+   catch(Exception ex){failure=ex;}finally{picker.Close();}
+  }));app.CreateIsland();if(failure!=null)throw failure;
+ });
  public static void CheckboxInterior()=>InWorkspace((app,a,b)=>{
   var surface=app.Surfaces[a.Id];var check=Descendants<CheckBox>(surface).Single();
   if(check.InputHitTest(new Point(10,11))==null)throw new Exception("The empty checkbox interior does not receive input");

@@ -151,9 +151,12 @@ internal sealed class Controller : IDisposable
     }
     private void PickIsland(IEnumerable<string> initial)
     {
-        if(Workspace.LiveNotes.Count()<2){Dialogs.Info("An island needs two notes","Create another note first, then choose which notes to collect into an island.");return;}
-        var picker=new GroupPickerWindow(Workspace,"Create an island","New island",initial,allowSplit:false,minimum:2);picker.ShowDialog();
+        var visible=windows.Values.Where(w=>w.IsVisible).SelectMany(w=>w.ExposedNotes()).Select(n=>n.Id).ToHashSet();
+        if(visible.Count<2){Dialogs.Info("An island needs two visible notes","Show or expand at least two notes first, then choose which notes to collect into an island.");return;}
+        var picker=new GroupPickerWindow(Workspace,"Create an island","New island",initial,allowSplit:false,minimum:2,eligibleIds:visible);picker.ShowDialog();
         if(picker.Result is not GroupSelection selection)return;
+        visible=windows.Values.Where(w=>w.IsVisible).SelectMany(w=>w.ExposedNotes()).Select(n=>n.Id).ToHashSet();
+        if(selection.NoteIds.Any(id=>!visible.Contains(id))){Dialogs.Info("Show the selected notes first","All selected notes must be visible to form an island.");return;}
         ClearGroupScope();var island=Workspace.CollectNotes(selection.Name,selection.NoteIds);workspaceVisible=true;Reconcile();ShowEntity(island);Changed();
     }
     public void RenameIsland(Island island)
@@ -174,9 +177,10 @@ internal sealed class Controller : IDisposable
     }
     public void OnDropped(SurfaceWindow source)
     {
-        if(source.Entity is not Note note)return;
+        if(source.Entity is not Note note||!source.IsVisible||source.Entity.Hidden)return;
         var cursor=Native.Cursor(source);
-        var target=windows.Values.LastOrDefault(w=>w!=source && w.IsVisible && cursor.X>w.Left+25&&cursor.X<w.Left+w.Width-25&&cursor.Y>w.Top+25&&cursor.Y<w.Top+w.Height-25);
+        var physical=Forms.Cursor.Position;var front=Native.WindowAtPoint(new Point(physical.X,physical.Y),Native.Handle(source));
+        var target=windows.Values.FirstOrDefault(w=>w!=source&&Native.Handle(w)==front&&!w.Entity.Hidden&&w.IsVisible&&cursor.X>w.Left+25&&cursor.X<w.Left+w.Width-25&&cursor.Y>w.Top+25&&cursor.Y<w.Top+w.Height-25);
         if(target==null)return;Workspace.Collect(note.Id,target.Entity.Id);Reconcile();Changed();
     }
     public void GroupByColor()

@@ -22,6 +22,8 @@ internal static class Program
    Run("Native note renders",()=>Assert(surface.IsVisible&&surface.ActualWidth>=180));
    Run("Unchecked task interiors and padding receive input",InteractionTests.CheckboxInterior);
    Run("Resize grip padding receives drags",InteractionTests.ResizePadding);
+   Run("Pinned drags cannot collect covered notes",InteractionTests.CoveredDropDoesNotCollect);
+   Run("Island picker excludes hidden notes",InteractionTests.IslandPickerExcludesHiddenNotes);
    Run("Typography becomes smaller when the note is resized",()=>{
     var card=Descendants<NoteCard>(surface).Single();double initial=card.Child!.RenderSize.Width;
     surface.Width=390;surface.Height=310;Pump();double large=((FrameworkElement)card.Child).LayoutTransform.Value.M11;
