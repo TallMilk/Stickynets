@@ -78,8 +78,9 @@ internal static class Native
             if(taskbarOnly){
                 long style=(long)GetWindowLongPtr(hwnd,-20);
                 // Taskbar candidates: unowned app windows, or windows explicitly opting into the taskbar.
-                // Minimized windows still have taskbar buttons. Tool/no-activate windows do not.
-                if((style&(0x80|0x08000000))!=0||GetWindow(hwnd,4)!=0&&(style&0x40000)==0)return true;
+                // Minimized windows keep taskbar buttons. APPWINDOW can explicitly opt a no-activate window in.
+                bool explicitTaskbar=(style&0x40000)!=0;
+                if((style&0x80)!=0||!explicitTaskbar&&((style&0x08000000)!=0||GetWindow(hwnd,4)!=0))return true;
             }
             var title=new StringBuilder(512);GetWindowText(hwnd,title,title.Capacity);if(title.Length==0)return true;
             try{using var p=Process.GetProcessById((int)pid);list.Add(new(hwnd,(int)pid,p.ProcessName,title.ToString()));}catch(ArgumentException){}catch(System.ComponentModel.Win32Exception){}

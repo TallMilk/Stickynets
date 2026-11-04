@@ -4,6 +4,8 @@ A native Windows 10/11 notes utility with floating pastel cards, stacked islands
 
 ## Run the app
 
+Download the portable Windows x64 app from [Releases](https://github.com/TallMilk/Stickynets/releases/latest), extract the ZIP, and open `Stickynets.exe`. When upgrading, exit the previous version from its tray menu first. Notes and appearance preferences remain in the existing data folder.
+
 Open `Stickynets.exe`. The portable x64 build includes its runtime; installation and administrator access are not required. Move it to a permanent folder before enabling **Start quietly with Windows** in Settings. That setting is off by default.
 
 Notes save locally in `%LOCALAPPDATA%\Stickynets\workspace.json`. A previous-good save is retained as `workspace.json.bak`. Corrupt primary files are preserved before backup recovery. Copy this folder to back up your notes. Close the app before manually restoring a backup.

@@ -102,6 +102,10 @@ internal sealed class SurfaceWindow : Window
         var bounds=new Rect(c.PointToScreen(new Point(12,12)),c.PointToScreen(new Point(c.ActualWidth-12,c.ActualHeight-12)));
         // Expanded islands can scroll: only the visible portion of a card is eligible.
         bounds.Intersect(new Rect(PointToScreen(new Point(12,12)),PointToScreen(new Point(ActualWidth-12,ActualHeight-12))));
+        for(var parent=VisualTreeHelper.GetParent(c);parent!=null&&parent!=this;parent=VisualTreeHelper.GetParent(parent)){
+            if(parent is ScrollContentPresenter viewport)
+                bounds.Intersect(new Rect(viewport.PointToScreen(new Point()),viewport.PointToScreen(new Point(viewport.ActualWidth,viewport.ActualHeight))));
+        }
         return Native.HasExposedArea(this,bounds);
     }).Select(c=>c.Note);
     public void Destroy(){FinishEditing();destroying=true;Close();}

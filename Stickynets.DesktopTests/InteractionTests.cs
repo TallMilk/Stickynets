@@ -37,6 +37,16 @@ internal static class InteractionTests
    Native.Raise(target);Pump();app.SyncAttachment(surface,Native.Handle(target));Pump();AssertAbove(surface,target,"Attachment sync left an already-topmost target in front");
   }finally{target.Close();}
  });
+ public static void ScrolledCardsAreNotExposed()=>InWorkspace((app,a,b)=>{
+  var island=app.Workspace.Collect(a.Id,b.Id);island.Expanded=true;app.Reconcile();Pump();var surface=app.Surfaces[island.Id];
+  surface.Width=400;surface.Height=280;surface.Topmost=true;Native.Raise(surface);Pump();
+  var scroll=Descendants<ScrollViewer>(surface).Single(s=>s.Content is WrapPanel);var viewport=Descendants<ScrollContentPresenter>(scroll).First();
+  var second=Descendants<NoteCard>(surface).Single(c=>c.Note==b);
+  double top=second.TranslatePoint(new Point(),surface).Y,bottom=viewport.TranslatePoint(new Point(0,viewport.ActualHeight),surface).Y;
+  scroll.ScrollToVerticalOffset(top-bottom-2);Pump();
+  if(second.TranslatePoint(new Point(),surface).Y<bottom)throw new Exception("Setup did not scroll the card entirely below the viewport");
+  if(surface.ExposedNotes().Any(n=>n.Id==b.Id))throw new Exception("A card clipped behind the island footer is considered exposed");
+ });
  private static void AssertAbove(Window note,Window target,string error){
   bool found=false,above=false;Native.EnumWindows((hwnd,_)=>{if(hwnd==Native.Handle(note)){found=true;above=true;return false;}if(hwnd==Native.Handle(target)){found=true;return false;}return true;},0);
   if(!note.IsVisible||!found||!above)throw new Exception(error);

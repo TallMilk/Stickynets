@@ -6,6 +6,8 @@ using Stickynets;
 using Stickynets.Core;
 internal static class AttachmentRestoreTests
 {
+ [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="GetWindowLongPtrW")]private static extern nint GetStyle(nint hwnd,int index);
+ [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SetWindowLongPtrW")]private static extern nint SetStyle(nint hwnd,int index,nint value);
  private static nint? foregroundOverride;
  public static nint CurrentForeground()=>foregroundOverride??Native.GetForegroundWindow();
  public static int RunHost(string prefix)
@@ -14,17 +16,23 @@ internal static class AttachmentRestoreTests
   var inactive=new Window{Title="Stickynets inactive test "+prefix,Width=220,Height=140,Left=520,Top=130,ShowActivated=false};
   var utility=new Window{Title="Stickynets utility test "+prefix,Width=180,Height=120,Left=520,Top=400,ShowInTaskbar=false,ShowActivated=false,WindowStyle=WindowStyle.ToolWindow};
   var owned=new Window{Title="Stickynets owned test "+prefix,Width=180,Height=120,Left=730,Top=400,ShowInTaskbar=false,ShowActivated=false};
+  var noActivate=new Window{Title="Stickynets noactivate taskbar test "+prefix,Width=180,Height=120,Left=930,Top=400,ShowInTaskbar=true,ShowActivated=false};
   using var ready=EventWaitHandle.OpenExisting(prefix+"-ready");
   using var minimize=EventWaitHandle.OpenExisting(prefix+"-min");using var restore=EventWaitHandle.OpenExisting(prefix+"-restore");using var quit=EventWaitHandle.OpenExisting(prefix+"-quit");
-  window.Loaded+=(_,_)=>{inactive.Show();utility.Show();owned.Owner=window;owned.Show();ready.Set();};
-  ThreadPool.QueueUserWorkItem(_=>{while(true){int command=WaitHandle.WaitAny(new[]{minimize,restore,quit});if(command==2){app.Dispatcher.BeginInvoke(window.Close);return;}app.Dispatcher.BeginInvoke(new Action(()=>{window.WindowState=command==0?WindowState.Minimized:WindowState.Normal;if(command==1)window.Show();}));}});
+  using var raise=EventWaitHandle.OpenExisting(prefix+"-raise");using var raised=EventWaitHandle.OpenExisting(prefix+"-raised");
+  window.Loaded+=(_,_)=>{inactive.Show();utility.Show();owned.Owner=window;owned.Show();noActivate.Show();var handle=Native.Handle(noActivate);SetStyle(handle,-20,(nint)((long)GetStyle(handle,-20)|0x08040000));ready.Set();};
+  ThreadPool.QueueUserWorkItem(_=>{while(true){int command=WaitHandle.WaitAny(new[]{minimize,restore,quit,raise});if(command==2){app.Dispatcher.BeginInvoke(window.Close);return;}app.Dispatcher.BeginInvoke(new Action(()=>{
+   if(command==3){Native.SetWindowPos(Native.Handle(window),-1,0,0,0,0,0x13);raised.Set();return;}
+   window.WindowState=command==0?WindowState.Minimized:WindowState.Normal;if(command==1)window.Show();
+  }));}});
   app.Run(window);return 0;
  }
- public static void Run(Controller controller,Note note,bool checkPicker=false,bool chooseMinimized=false)
+ public static void Run(Controller controller,Note note,bool checkPicker=false,bool chooseMinimized=false,bool checkReorder=false)
  {
   string prefix=@"Local\Stickynets-attachment-"+Guid.NewGuid().ToString("N");
   using var ready=new EventWaitHandle(false,EventResetMode.ManualReset,prefix+"-ready");
   using var minimize=new EventWaitHandle(false,EventResetMode.AutoReset,prefix+"-min");using var restore=new EventWaitHandle(false,EventResetMode.AutoReset,prefix+"-restore");using var quit=new EventWaitHandle(false,EventResetMode.AutoReset,prefix+"-quit");
+  using var raise=new EventWaitHandle(false,EventResetMode.AutoReset,prefix+"-raise");using var raised=new EventWaitHandle(false,EventResetMode.AutoReset,prefix+"-raised");
   var start=new ProcessStartInfo(Environment.ProcessPath!){UseShellExecute=false};start.ArgumentList.Add("--attachment-host");start.ArgumentList.Add(prefix);
   using var process=Process.Start(start)!;var trace=new List<string>();
   Native.WinEventProc observer=(_,evt,hwnd,obj,child,_,_)=>{Native.GetWindowThreadProcessId(hwnd,out var pid);if(pid==process.Id)trace.Add($"{evt:X}:{obj}/{child} minimized={Native.IsIconic(hwnd)}");};
@@ -52,6 +60,7 @@ internal static class AttachmentRestoreTests
      try{
       var rows=InteractionTests.Descendants<System.Windows.Controls.Button>(picker).Select(b=>(b.Content as System.Windows.Controls.TextBlock)?.Text??"").ToList();
       if(!rows.Any(t=>t.StartsWith(target.Title+"\n")))throw new Exception("Minimized taskbar window is missing");
+      if(!rows.Any(t=>t.StartsWith("Stickynets noactivate taskbar test ")))throw new Exception("An explicit taskbar window with no-activate style is missing");
       if(rows.Any(t=>t.StartsWith("Stickynets utility test ")||t.StartsWith("Stickynets owned test ")))throw new Exception("Pin picker includes background utility or owned windows");
      }catch(Exception ex){failure=ex;}finally{picker.Close();}
     }));Dialogs.PickWindow();if(failure!=null)throw failure;return;
@@ -60,6 +69,13 @@ internal static class AttachmentRestoreTests
    foregroundOverride=target.Handle;
    note.Pin=new PinSettings{Mode=PinMode.Application,Handle=(long)target.Handle,ProcessId=process.Id,ProcessName=target.ProcessName,WindowTitle=target.Title};
    var surface=controller.Surfaces[note.Id];controller.UpdateAttachmentOffset(surface);
+   if(checkReorder){
+    typeof(Controller).GetMethod("OnWindowEvent",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(controller,new object[]{(nint)0,(uint)3,target.Handle,0,0,(uint)0,(uint)0});
+    controller.SyncAttachment(surface,target.Handle);var before=Stopwatch.StartNew();Wait(()=>before.ElapsedMilliseconds>=150,1000,"Could not settle attachment");
+    raise.Set();Wait(()=>raised.WaitOne(0),3000,"External target did not reorder");var after=Stopwatch.StartNew();Wait(()=>after.ElapsedMilliseconds>=200,1000,"Could not settle z-order events");
+    bool above=false;Native.EnumWindows((hwnd,_)=>{if(hwnd==Native.Handle(surface)){above=true;return false;}return hwnd!=target.Handle;},0);
+    if(!above)throw new Exception("An external no-activate z-order change put the target above its pinned note");return;
+   }
    for(int cycle=0;cycle<3;cycle++){
     restore.Set();Wait(()=>!Native.IsIconic(target.Handle),3000,"Test target did not restore");
     minimize.Set();Wait(()=>Native.IsIconic(target.Handle)&&!surface.IsVisible,3000,"Pinned note did not hide");

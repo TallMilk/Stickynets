@@ -29,28 +29,28 @@
 
 Files: Theme.cs, SurfaceWindow.cs, DesktopTests/InteractionTests.cs.
 
-- [ ] Add failing visual hit-test checks for the unchecked box interior and grip padding.
-- [ ] Run desktop checks and observe failures.
-- [ ] Add transparent template backgrounds and enlarge resize thumb without enlarging its icon.
-- [ ] Run desktop checks and commit.
+- [x] Add failing visual hit-test checks for the unchecked box interior and grip padding.
+- [x] Run desktop checks and observe failures.
+- [x] Add transparent template backgrounds and enlarge resize thumb without enlarging its icon.
+- [x] Run desktop checks and commit.
 
 ### Task 2: Visible collection
 
 Files: Native.cs, Controller.cs, NoteCard.cs, GroupPickerWindow.cs, DesktopTests/InteractionTests.cs.
 
-- [ ] Add a covered-target regression using actual HWND stacking and isolated notes.
-- [ ] Observe it fail; implement frontmost-point collection and visible-only explicit island choices, rechecking before collecting.
-- [ ] Preserve all-notes group choices and explicit existing-island moves.
-- [ ] Run desktop checks and commit.
+- [x] Add a covered-target regression using actual HWND stacking and isolated notes.
+- [x] Observe it fail; implement frontmost-point collection and visible-only explicit island choices, rechecking before collecting.
+- [x] Preserve all-notes group choices and explicit existing-island moves.
+- [x] Run desktop checks and commit.
 
 ### Task 3: Taskbar targets and attachment stacking
 
 Files: Native.cs, Dialogs.cs, Controller.cs, DesktopTests/AttachmentRestoreTests.cs, DesktopTests/InteractionTests.cs.
 
-- [ ] Add failing utility/owned-window exclusion checks and pinned Show All/z-order regressions.
-- [ ] Filter picker candidates using visible, noncloaked taskbar styles; retain a broader attachment resolver.
-- [ ] Restore selected minimized targets, synchronize current foreground correctly, and explicitly raise attached surfaces without activation.
-- [ ] Run complete core, desktop, and offline Mermaid suites and commit.
+- [x] Add failing utility/owned-window exclusion checks and pinned Show All/z-order regressions.
+- [x] Filter picker candidates using visible, noncloaked taskbar styles; retain a broader attachment resolver.
+- [x] Restore selected minimized targets, synchronize current foreground correctly, and explicitly raise attached surfaces without activation.
+- [x] Run complete core, desktop, and offline Mermaid suites and commit.
 
 ### Task 4: Publish
 
@@ -58,3 +58,4 @@ Files: Native.cs, Dialogs.cs, Controller.cs, DesktopTests/AttachmentRestoreTests
 - [ ] Update documentation/version, publish portable executable, refresh source archive.
 - [ ] Push main to the requested empty repository; verify remote commit.
 - [ ] Preserve local user data when replacing the running executable.
+

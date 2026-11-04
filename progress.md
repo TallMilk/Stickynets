@@ -36,3 +36,7 @@ Additional user steering: global saturation / brightness sliders and neutral gre
 Latest checks: 24 core + 25 native component + 1 offline browser Mermaid = 50 passing checks. Native appearance checks verify live slider effects, persisted settings, neutral light-mode panels, editor/caret preservation, and selected-text contrast. Real Windows minimize/restore events use a controlled foreground provider in the fixture for reliable isolation from OS focus locks.
 
 Final 1.1 packaged sample: 74.9 MiB tray working set / 17.8 MiB private bytes; 156.8 MiB workspace working set / 74.1 MiB private bytes / 55.9 MiB private working set; observed peak 178.0 MiB. Static Segoe UI and shared live brushes avoid extra font and brush allocations. Release build 0 warnings / 0 errors.
+# Version 1.2 interaction fixes
+
+Completed visible-only collection, generous checkbox/resize input areas, taskbar-window filtering, minimized target selection, and pinned-window stacking. All new user-reported regressions were reproduced before implementation. Independent review found two further issues (viewport clipping and explicit APPWINDOW/no-activate style), both reproduced and fixed. The external z-order fixture passed through the existing real location-change hook, so no new reorder hook was added. Full verification: 24 core + 34 desktop + 1 browser checks passed; Release build clean. Packaged sample: 75.0 MiB tray, 181.3 MiB open/observed peak. See docs/verification-1.2.md. Publishing is explicitly authorized by the user's request to push to TallMilk/Stickynets.
+
