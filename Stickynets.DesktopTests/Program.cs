@@ -24,6 +24,7 @@ internal static class Program
    Run("Resize grip padding receives drags",InteractionTests.ResizePadding);
    Run("Pinned drags cannot collect covered notes",InteractionTests.CoveredDropDoesNotCollect);
    Run("Island picker excludes hidden notes",InteractionTests.IslandPickerExcludesHiddenNotes);
+   Run("Pinned notes stay above their target through Show All and reordering",InteractionTests.PinShowAllKeepsNoteAboveTarget);
    Run("Typography becomes smaller when the note is resized",()=>{
     var card=Descendants<NoteCard>(surface).Single();double initial=card.Child!.RenderSize.Width;
     surface.Width=390;surface.Height=310;Pump();double large=((FrameworkElement)card.Child).LayoutTransform.Value.M11;
@@ -96,6 +97,8 @@ internal static class Program
     }finally{if(target.IsVisible)target.Close();note.Pin=new();controller.ShowAll();}
    });
    Run("Real Windows events restore attached notes after minimizing",()=>AttachmentRestoreTests.Run(controller,note));
+   Run("Pin picker includes taskbar windows and excludes background utilities",()=>AttachmentRestoreTests.Run(controller,note,checkPicker:true));
+   Run("Choosing a minimized target restores it with the pinned note in front",()=>AttachmentRestoreTests.Run(controller,note,chooseMinimized:true));
    Run("Island stack and expanded grid render",()=>{
     var island=controller.Workspace.CreateIslandFrom(note,"Native island");controller.Workspace.NewNote("Other","```mermaid\nflowchart LR\n A[Think] --> B[Write]\n```","Purple").IslandId=island.Id;
     controller.Reconcile();Pump();Assert(controller.Surfaces[island.Id].IsVisible);

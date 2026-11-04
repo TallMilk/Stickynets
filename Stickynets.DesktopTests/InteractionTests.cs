@@ -28,6 +28,19 @@ internal static class InteractionTests
    catch(Exception ex){failure=ex;}finally{picker.Close();}
   }));app.CreateIsland();if(failure!=null)throw failure;
  });
+ public static void PinShowAllKeepsNoteAboveTarget()=>InWorkspace((app,a,b)=>{
+  var surface=app.Surfaces[a.Id];var target=new Window{Title="Topmost attachment target",Width=440,Height=320,Left=surface.Left,Top=surface.Top,Topmost=true,ShowActivated=false};
+  try{
+   target.Show();Pump();a.Pin=new PinSettings{Mode=PinMode.Application,Handle=(long)Native.Handle(target),ProcessId=Environment.ProcessId};app.UpdateAttachmentOffset(surface);
+   app.ShowAll();Pump();AssertAbove(surface,target,"Show All put the note behind its pinned window");
+   // Already-topmost windows can reorder within that band; setting Topmost=true again is not sufficient.
+   Native.Raise(target);Pump();app.SyncAttachment(surface,Native.Handle(target));Pump();AssertAbove(surface,target,"Attachment sync left an already-topmost target in front");
+  }finally{target.Close();}
+ });
+ private static void AssertAbove(Window note,Window target,string error){
+  bool found=false,above=false;Native.EnumWindows((hwnd,_)=>{if(hwnd==Native.Handle(note)){found=true;above=true;return false;}if(hwnd==Native.Handle(target)){found=true;return false;}return true;},0);
+  if(!note.IsVisible||!found||!above)throw new Exception(error);
+ }
  public static void CheckboxInterior()=>InWorkspace((app,a,b)=>{
   var surface=app.Surfaces[a.Id];var check=Descendants<CheckBox>(surface).Single();
   if(check.InputHitTest(new Point(10,11))==null)throw new Exception("The empty checkbox interior does not receive input");

@@ -31,6 +31,7 @@ internal sealed class Controller : IDisposable
     private HashSet<string>? selectedGroupNotes;
     private ColorGroup? activeGroup;
     private readonly HashSet<string> hiddenGroupNotes=[];
+    private readonly HashSet<string> pendingAttachmentOffsets=[];
     private readonly bool demo;
     public bool InspectionMode=>demo;
     public void UpdateAppearance(){Theme.Apply(Workspace.State.Appearance);Changed(false);}
@@ -78,6 +79,7 @@ internal sealed class Controller : IDisposable
             foreach(var entity in Workspace.Entities)entity.Hidden=!allowed.Contains(entity.Id);
         }
         var entities=Workspace.Entities.ToDictionary(e=>e.Id);
+        pendingAttachmentOffsets.RemoveWhere(id=>!entities.ContainsKey(id));
         foreach(var id in windows.Keys.ToList())if(!entities.ContainsKey(id)||entities[id].Hidden||!workspaceVisible){windows[id].Destroy();windows.Remove(id);}
         if(workspaceVisible)foreach(var entity in entities.Values.Where(e=>!e.Hidden)) {
             if(!windows.TryGetValue(entity.Id,out var window)) {
@@ -178,10 +180,11 @@ internal sealed class Controller : IDisposable
     public void OnDropped(SurfaceWindow source)
     {
         if(source.Entity is not Note note||!source.IsVisible||source.Entity.Hidden)return;
-        var cursor=Native.Cursor(source);
         var physical=Forms.Cursor.Position;var front=Native.WindowAtPoint(new Point(physical.X,physical.Y),Native.Handle(source));
-        var target=windows.Values.FirstOrDefault(w=>w!=source&&Native.Handle(w)==front&&!w.Entity.Hidden&&w.IsVisible&&cursor.X>w.Left+25&&cursor.X<w.Left+w.Width-25&&cursor.Y>w.Top+25&&cursor.Y<w.Top+w.Height-25);
-        if(target==null)return;Workspace.Collect(note.Id,target.Entity.Id);Reconcile();Changed();
+        var target=windows.Values.FirstOrDefault(w=>w!=source&&Native.Handle(w)==front&&!w.Entity.Hidden&&w.IsVisible);
+        if(target==null)return;var local=target.PointFromScreen(new Point(physical.X,physical.Y));
+        if(local.X<=25||local.X>=target.ActualWidth-25||local.Y<=25||local.Y>=target.ActualHeight-25)return;
+        Workspace.Collect(note.Id,target.Entity.Id);Reconcile();Changed();
     }
     public void GroupByColor()
     {
@@ -230,15 +233,16 @@ internal sealed class Controller : IDisposable
             suppressAttachment=true;
             try{var target=Dialogs.PickWindow();if(target==null)return;
                 entity.Pin=new PinSettings{Mode=PinMode.Application,Handle=(long)target.Handle,ProcessId=target.ProcessId,ProcessName=target.ProcessName,WindowTitle=target.Title};
-                if(windows.TryGetValue(entity.Id,out var w))UpdateAttachmentOffset(w);
-                showOverride=false;pushedBack=false;Changed();
+                pendingAttachmentOffsets.Add(entity.Id);Native.RevealTarget(target.Handle);foreground=target.Handle;
+                if(windows.TryGetValue(entity.Id,out var w))w.Render();
+                showOverride=false;pushedBack=false;restorePasses=6;attachmentTimer.Start();Changed();
             }finally{suppressAttachment=false;SyncAttachments();}
         },entity.Pin.Mode==PinMode.Application));
         if(entity.Pin.Mode==PinMode.Application)menu.Items.Add(new MenuItem{Header="Attached to: "+entity.Pin.WindowTitle,IsEnabled=false});return menu;
     }
     private void SetPin(Entity entity,PinMode mode)
     {
-        entity.Pin=new PinSettings{Mode=mode};pushedBack=false;
+        entity.Pin=new PinSettings{Mode=mode};pendingAttachmentOffsets.Remove(entity.Id);pushedBack=false;
         if(windows.TryGetValue(entity.Id,out var w)){w.Topmost=mode==PinMode.Always;w.Render();}Changed();
     }
     private void ApplyPin(SurfaceWindow w,bool force)
@@ -246,7 +250,7 @@ internal sealed class Controller : IDisposable
         if(pushedBack){w.Topmost=false;return;}
         if(w.Entity.Pin.Mode==PinMode.Always){w.Topmost=true;return;}
         if(w.Entity.Pin.Mode==PinMode.Normal){w.Topmost=false;return;}
-        if(force){w.Topmost=false;w.Show();return;}
+        if(force){w.Show();Native.RaiseTopmost(w);return;}
         SyncAttachment(w,foreground);
     }
     private nint ResolveTarget(PinSettings pin)
@@ -260,7 +264,7 @@ internal sealed class Controller : IDisposable
     public void UpdateAttachmentOffset(SurfaceWindow w)
     {
         var pin=w.Entity.Pin;if(pin.Mode!=PinMode.Application)return;var target=ResolveTarget(pin);
-        if(target==0||!Native.GetWindowRect(target,out var rect))return;var dpi=VisualTreeHelper.GetDpi(w);
+        if(target==0||Native.IsIconic(target)||!Native.GetWindowRect(target,out var rect)||rect.Left<=-30000||rect.Top<=-30000)return;var dpi=VisualTreeHelper.GetDpi(w);
         pin.OffsetX=w.Left-rect.Left/dpi.DpiScaleX;pin.OffsetY=w.Top-rect.Top/dpi.DpiScaleY;
     }
     private void OnWindowEvent(nint hook,uint evt,nint hwnd,int obj,int child,uint thread,uint time)
@@ -284,20 +288,23 @@ internal sealed class Controller : IDisposable
         var current=getForeground();
         if(current!=0&&!Native.IsOurWindow(current))foreground=current;
         else if(!Native.IsWindow(foreground))foreground=0;
-        foreach(var w in windows.Values)if(w.Entity.Pin.Mode==PinMode.Application)SyncAttachment(w,foreground);
+        // While a picker or note owns focus, use that current window rather than a stale external foreground.
+        nint active=current!=0?current:foreground;
+        foreach(var w in windows.Values)if(w.Entity.Pin.Mode==PinMode.Application)SyncAttachment(w,active);
     }
     internal void SyncAttachment(SurfaceWindow w,nint active)
     {
         var pin=w.Entity.Pin;var target=ResolveTarget(pin);
-        if(target==0||Native.IsIconic(target)||!Native.IsWindowVisible(target)){w.Hide();return;}
+        if(target==0||!Native.IsDisplayed(target)){w.Hide();return;}
         bool relevant=active==target || Native.GetAncestor(active,2)==target || Native.GetAncestor(active,3)==target || Native.IsOurWindow(active);
         if(!relevant){w.Hide();return;}
         if(Native.GetWindowRect(target,out var rect)&&rect.Left>-30000&&rect.Top>-30000&&rect.Right>rect.Left&&rect.Bottom>rect.Top){
+            if(pendingAttachmentOffsets.Remove(w.Entity.Id))UpdateAttachmentOffset(w);
             var dpi=VisualTreeHelper.GetDpi(w);w.UpdatingGeometry=true;w.Left=rect.Left/dpi.DpiScaleX+pin.OffsetX;w.Top=rect.Top/dpi.DpiScaleY+pin.OffsetY;w.UpdatingGeometry=false;
             w.Entity.X=w.Left;w.Entity.Y=w.Top;
         }
         if(pushedBack){w.Topmost=false;if(w.IsVisible)Native.Bottom(w);return;}
-        if(!w.IsVisible){w.ShowActivated=false;w.Show();}w.Topmost=true;
+        if(!w.IsVisible){w.ShowActivated=false;w.Show();}Native.RaiseTopmost(w);
     }
     public void CopyText(Note note)=>ClipboardAction(()=>Clipboard.SetText("# "+note.Title+"\n\n"+note.Markdown));
     public void FullMermaidPreview(Note note)=>MermaidPreview.Open(note,Path.Combine(store.DirectoryPath,"previews"));
@@ -353,7 +360,7 @@ internal sealed class Controller : IDisposable
     public void ShowSettings()
     {
         var w=Dialogs.Shell("Stickynets settings",530,Math.Min(740,Native.WorkArea().Height-28));var panel=new StackPanel{Margin=new Thickness(27)};
-        panel.Children.Add(Theme.Text("Make room for a thought.",24));panel.Children.Add(new TextBlock{Text="Stickynets 1.1  ·  native, local, ready when you are",Foreground=Theme.Muted,Margin=new Thickness(0,8,0,20),FontSize=12});
+        panel.Children.Add(Theme.Text("Make room for a thought.",24));panel.Children.Add(new TextBlock{Text="Stickynets 1.2  ·  native, local, ready when you are",Foreground=Theme.Muted,Margin=new Thickness(0,8,0,20),FontSize=12});
         panel.Children.Add(new AppearancePanel(this));
         foreach(var (label,key) in new[]{("Open / dismiss workspace","O"),("View all notes","V"),("New note","N"),("Close all to tray","C"),("Push notes to back","B"),("Choose notes for a group","G"),("Arrange in a grid","A")}) {
             var row=new Grid{Margin=new Thickness(0,3,0,3)};row.ColumnDefinitions.Add(new());row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});row.Children.Add(Theme.Text(label,13));var shortcut=Theme.Text("Shift + Tab + "+key,12,Theme.Muted);Grid.SetColumn(shortcut,1);row.Children.Add(shortcut);panel.Children.Add(row);

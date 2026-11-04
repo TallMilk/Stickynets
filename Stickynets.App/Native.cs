@@ -33,12 +33,15 @@ internal static class Native
     [DllImport("user32.dll")] internal static extern nint GetForegroundWindow();
     [DllImport("user32.dll")] internal static extern bool GetWindowRect(nint hwnd,out RECT rect);
     [DllImport("user32.dll")] internal static extern nint GetAncestor(nint hwnd,uint flags);
+    [DllImport("user32.dll")]private static extern nint GetWindow(nint hwnd,uint command);
     [DllImport("user32.dll")] internal static extern bool SetWindowPos(nint hwnd,nint after,int x,int y,int cx,int cy,uint flags);
     [DllImport("user32.dll")] private static extern nint SetWinEventHook(uint min,uint max,nint module,WinEventProc callback,uint process,uint thread,uint flags);
     [DllImport("user32.dll")] internal static extern bool UnhookWinEvent(nint hook);
     [DllImport("user32.dll",EntryPoint="GetWindowLongPtrW")] private static extern nint GetWindowLongPtr(nint hwnd,int index);
     [DllImport("user32.dll",EntryPoint="SetWindowLongPtrW")] private static extern nint SetWindowLongPtr(nint hwnd,int index,nint value);
     [DllImport("user32.dll")] internal static extern bool SetForegroundWindow(nint hwnd);
+    [DllImport("user32.dll")]private static extern bool ShowWindowAsync(nint hwnd,int command);
+    internal static void RevealTarget(nint hwnd){if(IsIconic(hwnd))ShowWindowAsync(hwnd,9);SetForegroundWindow(hwnd);}
     [DllImport("dwmapi.dll")]private static extern int DwmGetWindowAttribute(nint hwnd,uint attribute,out uint value,int size);
     internal static bool IsDisplayed(nint hwnd)=>IsWindowVisible(hwnd)&&!IsIconic(hwnd)&&!IsCloaked(hwnd);
     private static bool IsCloaked(nint hwnd)=>DwmGetWindowAttribute(hwnd,14,out uint cloak,sizeof(uint))==0&&cloak!=0;
@@ -67,11 +70,17 @@ internal static class Native
             }remaining=pieces;return remaining.Count>0;
         },0);return reached&&remaining.Any(r=>r.Width>=8&&r.Height>=8);
     }
-    public static List<TargetWindow> Windows()
+    public static List<TargetWindow> Windows(bool taskbarOnly=false)
     {
         var list=new List<TargetWindow>();
         EnumWindows((hwnd,_)=>{
-            if(!IsWindowVisible(hwnd))return true;GetWindowThreadProcessId(hwnd,out var pid);if(pid==Environment.ProcessId)return true;
+            if(!IsWindowVisible(hwnd)||IsCloaked(hwnd))return true;GetWindowThreadProcessId(hwnd,out var pid);if(pid==Environment.ProcessId)return true;
+            if(taskbarOnly){
+                long style=(long)GetWindowLongPtr(hwnd,-20);
+                // Taskbar candidates: unowned app windows, or windows explicitly opting into the taskbar.
+                // Minimized windows still have taskbar buttons. Tool/no-activate windows do not.
+                if((style&(0x80|0x08000000))!=0||GetWindow(hwnd,4)!=0&&(style&0x40000)==0)return true;
+            }
             var title=new StringBuilder(512);GetWindowText(hwnd,title,title.Capacity);if(title.Length==0)return true;
             try{using var p=Process.GetProcessById((int)pid);list.Add(new(hwnd,(int)pid,p.ProcessName,title.ToString()));}catch(ArgumentException){}catch(System.ComponentModel.Win32Exception){}
             return true;
@@ -86,6 +95,7 @@ internal static class Native
     public static bool IsOurWindow(nint hwnd){GetWindowThreadProcessId(hwnd,out var pid);return pid==Environment.ProcessId;}
     public static void Bottom(Window window)=>SetWindowPos(Handle(window),1,0,0,0,0,0x13);
     public static void Raise(Window window)=>SetWindowPos(Handle(window),0,0,0,0,0,0x53);
+    public static void RaiseTopmost(Window window){window.Topmost=true;SetWindowPos(Handle(window),-1,0,0,0,0,0x53);}
     public static Rect WorkArea(Window? window=null)
     {
         // Create the HWND at its requested coordinates first, so monitor selection and DPI reflect the restored window.

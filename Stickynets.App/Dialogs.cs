@@ -32,7 +32,7 @@ internal static class Dialogs
         var hint=new TextBlock{Text="It follows the selected window and appears when that window is active.",Foreground=Theme.Muted,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,12)};DockPanel.SetDock(hint,Dock.Top);p.Children.Add(hint);
         var cancel=Theme.TextButton("Cancel",()=>w.Close());cancel.HorizontalAlignment=HorizontalAlignment.Right;DockPanel.SetDock(cancel,Dock.Bottom);p.Children.Add(cancel);
         var list=new StackPanel();
-        foreach(var target in Native.Windows()) {
+        foreach(var target in Native.Windows(taskbarOnly:true)) {
             var b=new Button{HorizontalContentAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,2,0,2),Background=Theme.ControlFill,Content=new TextBlock{Text=target.Title+"\n"+target.ProcessName,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(12,8,12,8),MaxWidth=430}};
             b.Click+=(_,_)=>{result=target;w.Close();};list.Children.Add(b);
         }
